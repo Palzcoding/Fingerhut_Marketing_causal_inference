@@ -26,9 +26,11 @@ _DRIVE_CANDIDATES = [
 
 
 def _find_drive_dir():
-    for d in _DRIVE_CANDIDATES:
-        if os.path.isdir(d):
-            return d
+    # 优先选已经有清理结果（out/journey_events）的文件夹，其次是有原始数据的，最后是任何存在的
+    for test in ("out/journey_events", "export.csv", ""):
+        for d in _DRIVE_CANDIDATES:
+            if os.path.exists(os.path.join(d, test)):
+                return d
     return None
 
 
