@@ -1,0 +1,25 @@
+# ---- 数据：太大或不该公开，一律不进 Git ----
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+# event-definitions.csv 很小（约 30 行），保留在仓库里方便查阅
+!data/raw/event-definitions.csv
+out/
+*.parquet
+export.csv
+
+# ---- Python / Jupyter ----
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# ---- 系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.claude/
