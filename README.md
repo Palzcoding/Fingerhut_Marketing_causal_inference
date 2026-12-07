@@ -38,7 +38,7 @@ The main event log `export.csv` (~65M rows, 4.4 GB) is distributed through the c
 
 ## How to reproduce
 
-1. Open a notebook in Colab (File → Open notebook → GitHub → `benzeng03/stats_420_project`).
+1. Open a notebook in Colab (File → Open notebook → GitHub → `Palzcoding/Fingerhut_Marketing_causal_inference`).
 2. Run the first cell 【准备 0】. It mounts Google Drive, clones this repository into `/content`, and imports `src/utils.py`.
 3. Run the notebooks in order: `01_cleaning` → `02_eda` → `03_causal_model` → `04_figures`.
 
