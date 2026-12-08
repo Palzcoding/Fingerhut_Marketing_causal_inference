@@ -29,6 +29,7 @@ We study whether `promotion_created` events (the non-randomized treatment) move 
 │   ├── utils.py              ← shared paths, event-id constants and helper functions
 │   └── causal.py             ← design matrix, propensity score, g-formula / IPW / AIPW, SMD, E-value
 ├── results/                  ← small CSV tables of all estimates (copied from out/results/)
+├── report/                   ← report.tex / report.pdf; make_figures.py rebuilds report/figures/ from results/
 ├── requirements.txt
 └── README.md
 ```

@@ -1,0 +1,436 @@
+\documentclass[12pt]{article}
+% STATS 420 final project report (Option A: Fingerhut customer journeys).
+% Compile from this folder:  pdflatex report && pdflatex report
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+% compact lists without extra packages
+\let\olditemize\itemize
+\renewcommand{\itemize}{\olditemize\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
+\newcommand{\pp}{\,pp}
+
+\title{Do Promotions Move Fingerhut Customers Forward?\\[2pt]
+\large An Observational Landmark Analysis and a Mass-Send Natural Experiment}
+\author{STATS 420 Final Project, Fall 2026 \\ Team: [Member A], [Member B], [Member C]}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-2em}
+\begin{center}
+\small Code and result tables: \url{https://github.com/Palzcoding/Fingerhut_Marketing_causal_inference}
+\end{center}
+
+\section{Data}
+
+The data are Fingerhut's customer-journey event log (Option A): about 65 million rows, each one event
+(\texttt{event\_name}, timestamp) for a \texttt{(customer\_id, account\_id)} pair, which we call a
+\emph{journey}. Journeys run from prospecting through credit application, a first order and the
+down payment, to \texttt{order\_shipped}. The log covers late 2020 to 2023-09-20. Because the file
+is 4.4\,GB, we processed it out of core with \texttt{polars} on Google Colab, in eight buckets by
+journey id.
+
+\paragraph{Cleaning.} We converted the CSV to Parquet, gave each journey an integer id
+(1,735,767 journeys), and removed exact duplicates on (journey, event id, timestamp), which dropped
+12.4\% of rows. Within each journey we sorted the events and attached the stage and milestone from
+\texttt{event-definitions.csv}. The treatment event \texttt{promotion\_created} (id 1) and
+\texttt{campaignemail\_clicked} (id 24) are missing from the definitions file, so we coded them by hand.
+
+\paragraph{Outcome labels.} A journey is a \emph{success} if it contains \texttt{order\_shipped}
+(322,780; 18.6\%). It is a \emph{failure} if it has no shipment and at least 60 days of inactivity
+before the end of the data (1,285,805; 74.1\%). Otherwise it is \emph{ongoing} (127,182; 7.3\%).
+Ongoing journeys are not failures, so both analyses below use fixed outcome windows and keep only
+units whose window is fully observed.
+
+\paragraph{Treatment.} 75.4\% of journeys receive at least one promotion. Promotions are not
+randomized, and the log records only when a promotion was created and for whom, not its content or
+whether it was seen. Promotions are concentrated early in the journey: 92.0\% are created at
+milestone 1 (credit approved, no order yet) and only 0.7\% after an order. Searching for days on
+which an unusually large share of in-progress journeys received a promotion
+(Figure~\ref{fig:mass}) finds several mass sends. The largest is \textbf{2022-02-01}, when 93\% of
+in-progress journeys were promoted, against about 1\% on a typical day. This is the ``everyone got
+a promotion'' period hinted at in the assignment, and Section~\ref{sec:q2} uses it as
+interventional data.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/mass_send_days.pdf}
+\caption{Share of in-progress journeys (approved within the last 30 days and not yet resolved)
+that received a promotion, for the 51 days on which the share was at least 5\%.}
+\label{fig:mass}
+\end{figure}
+
+\section{Causal questions}
+
+\paragraph{Q1 (Layer 2, intervention; observational).} Consider customers who have placed their
+first order but are still stuck $L$ days later (the down payment has not cleared and nothing has
+shipped). Does sending such a customer a promotion during those $L$ days raise the probability that
+the order ships in the following 60 days? The estimand is the average treatment effect
+$\text{ATE}_L = E[Y^{a=1}] - E[Y^{a=0}]$ in this population, with $L=7$ as the main specification
+and $L\in\{3,14\}$ as checks.
+
+\paragraph{Q2 (Layer 3, counterfactual; natural experiment).} Consider customers whose credit was
+approved within the last 30 days but who have not ordered. Among those who received the
+2022-02-01 promotion and then ordered within 7 days, \emph{what share would not have ordered had
+they not received it?} This is the probability of necessity
+$\text{PN} = P(Y_0 = 0 \mid Y_1 = 1)$ (Pearl, 2009, Ch.~9), evaluated for the customers whose
+treatment is moved by the mass send (compliers, $C$). We also report the probability of sufficiency
+$\text{PS} = P(Y_1 = 1 \mid Y_0 = 0, C)$ and of necessity and sufficiency
+$\text{PNS} = P(Y_1 = 1, Y_0 = 0 \mid C)$.
+
+Q2 asks about a different population (pre-order rather than post-order) because that is where
+92\% of promotions go, and where the mass send changed almost everyone's treatment (Section~\ref{sec:q2}).
+
+\section{Causal models}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/dags.pdf}
+\caption{Assumed causal DAGs. Dashed nodes are unobserved (or not adjusted for); dashed arrows
+are paths that our sensitivity analyses target.}
+\label{fig:dag}
+\end{figure}
+
+\paragraph{Q1 DAG (Figure~\ref{fig:dag}a).} Time zero is the first order, $t_0$. $A$ indicates a
+promotion in $(t_0, t_0+L]$ and $Y$ indicates a shipment in $(t_0+L, t_0+L+60]$.
+\begin{itemize}
+\item $X$, the pre-order history: days from journey start to order; counts of events, earlier
+promotions, browsing, cart, checkout, campaign-email and catalog events; order and application
+channel (phone vs.\ web); account activated before the order; and whether the down payment was
+made at checkout. Fingerhut's targeting can only use what it has seen, so $X \to A$; engagement and
+channel also predict completion, so $X \to Y$.
+\item $C$, calendar time (order month and weekday). Promotion intensity and fulfilment both vary
+with season, so $C$ is a common cause.
+\item $M$, activity after the order (browsing, calls, payments). Some of it happens after the
+promotion and is caused by it, so it is a mediator. Adjusting for it would block part of the effect
+and could open collider paths, so we do not adjust for it.
+\item $U$ is targeting information we do not see (e.g.\ credit score). It is the main threat; we
+address it with E-values.
+\end{itemize}
+The adjustment set $\{X, C\}$ is measured strictly before $t_0$ (or at $t_0$) and blocks every
+back-door path except those through $U$.
+
+\paragraph{Q2 DAG (Figure~\ref{fig:dag}b).} $Z=1$ if the evaluation day $D$ is 2022-02-01 and
+$Z=0$ for the control days, the four preceding Tuesdays (January 4, 11, 18 and 25). The mass send
+was also a Tuesday. $T$ indicates a promotion on day $D$, $Y$ an order in $[D, D+7)$, and $X$ is
+behavior before $D$ (days since approval; counts of promotions, events, browsing, cart and campaign
+events; activation; phone application). The key arrows are \emph{absent}: the date affects ordering
+only through the promotion (no $Z\to Y$, exclusion), and nothing that affects ordering decided the
+mass-send date (no $U\to Z$). One such path cannot be ruled out a priori. Order rates drift over
+January (seasonality after the holidays, $W$), so the date may be linked to $Y$ through calendar
+trends. We therefore also fit a specification with a linear trend in $D$ and test it with a placebo.
+
+\section{Identification}
+
+\paragraph{Q1: back-door adjustment within a landmark design.} Defining treatment over a fixed
+window $(t_0, t_0+L]$ and eligibility at $t_0+L$ (not yet resolved by $t_0+L$, follow-up complete
+to $t_0+L+60$) puts treated and untreated customers on the same clock and avoids immortal-time
+bias. Customers who ship quickly cannot accumulate promotions, so a naive ``ever promoted''
+comparison would be biased. Under consistency, conditional exchangeability
+$Y^a \perp A \mid X, C$ (implied by the DAG without $U$) and positivity
+$0 < P(A=1\mid X,C) < 1$,
+\[
+E[Y^a] = E_{X,C}\big[E(Y \mid A=a, X, C)\big] = E\left[\frac{\mathbb{1}(A=a)\,Y}{P(A=a\mid X,C)}\right].
+\]
+One caveat applies: eligibility at $t_0+L$ requires that the customer has not shipped in
+$(t_0, t_0+L]$, which happens after $A$. If promotions sped up shipment inside the window, the
+eligible treated group would be selected. The estimate is then the effect among customers still
+stuck at $t_0+L$. We present results for three values of $L$ so readers can see how this matters.
+
+\paragraph{Q2: instrumental variable and complier potential outcomes.} With $Z$ as the instrument
+we assume (i) relevance, (ii) exclusion, (iii) independence of $Z$ from potential outcomes
+(conditional on $X$ and, in the preferred specification, a linear calendar trend), and
+(iv) treatment monotonicity $T_1 \ge T_0$: nobody is promoted on a control day but not on the mass
+send. Under these assumptions (Imbens and Angrist, 1994; Angrist, Imbens and Rubin, 1996), the
+potential-outcome means of compliers are identified:
+\[
+E[Y_1\mid C] = \frac{\Delta E[YT]}{\Delta E[T]}, \qquad
+E[Y_0\mid C] = -\frac{\Delta E[Y(1-T)]}{\Delta E[T]}, \qquad
+\text{LATE} = E[Y_1 - Y_0 \mid C],
+\]
+where $\Delta$ is the coefficient on $Z$ in a regression adjusted for $X$ (and the trend).
+
+\paragraph{Q2: Layer-3 quantities.} Write $p_1 = E[Y_1\mid C]$ and $p_0 = E[Y_0\mid C]$. Among
+compliers, $T$ is as good as randomized by $Z$, so $(p_1, p_0)$ play the role of experimental
+data in Tian and Pearl (2000). Without further assumptions, PN and PNS are only partially
+identified:
+\[
+\max\!\Big(0, \tfrac{p_1 - p_0}{p_1}\Big) \le \text{PN} \le \min\!\Big(1, \tfrac{1-p_0}{p_1}\Big),
+\qquad
+\max(0, p_1 - p_0) \le \text{PNS} \le \min(p_1, 1 - p_0).
+\]
+Under the additional assumption of \emph{outcome monotonicity}, $Y_1 \ge Y_0$ (a promotion never
+stops a customer from ordering), the lower bounds are attained:
+\[
+\text{PN} = 1 - \frac{p_0}{p_1}, \qquad \text{PS} = \frac{p_1 - p_0}{1 - p_0}, \qquad \text{PNS} = p_1 - p_0 .
+\]
+We consider monotonicity plausible: the promotion is an offer, and it is hard to see how it would
+prevent an order. We still report the bounds because the assumption cannot be tested.
+
+\section{Estimation}
+
+\paragraph{Q1.} We fit a logistic propensity model and logistic outcome models on $(X, C)$. Count
+covariates enter as $\log(1+x)$ and are standardized; month and weekday enter as dummies. We report
+four estimators: the unadjusted difference; the g-formula (standardization over the outcome
+models); a stabilized (H\'ajek) IPW estimator; and AIPW, which is doubly robust (Robins, Rotnitzky
+and Zhao, 1994). Propensity scores are truncated to $[0.01, 0.99]$. Standard errors come from the
+AIPW influence function. We use AIPW as the main estimator because it stays consistent if either
+the propensity model or the outcome model is correct. Balance is checked with standardized mean
+differences (SMDs) before and after weighting, and overlap with the propensity-score distribution
+and the Kish effective sample size.
+
+\paragraph{Q2.} We stack the five evaluation days, keeping on each day the customers approved in
+the previous 30 days who have not ordered (about 29--38 thousand per day; 161,135 customer-days). We
+estimate linear probability models of $T$, $Y$, $YT$ and $Y(1-T)$ on $Z$ and $X$, optionally with a
+linear trend in $D$. The $Z$ coefficients give the first stage, the intention-to-treat effect (ITT),
+LATE $=$ ITT/first stage, $(p_1, p_0)$, and from them PN, PS and PNS. A customer can appear on
+several days, so confidence intervals use a Poisson bootstrap clustered by journey (200 replicates,
+percentile intervals).
+
+\section{Sensitivity analyses}
+
+\begin{itemize}
+\item \textbf{Unmeasured confounding (Q1).} E-values (VanderWeele and Ding, 2017): the minimum
+risk-ratio association that $U$ would need with both $A$ and $Y$ to fully explain away the
+estimate, or its confidence limit.
+\item \textbf{Model and design choices (Q1).} Landmarks $L = 3, 7, 14$; truncation at
+$[0.05, 0.95]$ instead of $[0.01, 0.99]$; no calendar adjustment; a second outcome
+(down payment cleared or shipped); and separate estimates for web and phone orders.
+\item \textbf{Calendar trend and placebo (Q2).} January order rates rise steadily, so we compare
+the plain Feb~1 vs.\ January contrast with the trend-adjusted one. Both are run as a placebo with
+January~25 as a fake mass-send day compared to January~4--18, where no effect should appear. We
+also drop January~4 (just after the holidays).
+\item \textbf{Outcome monotonicity (Q2).} We report Tian--Pearl bounds that do not rely on it.
+\item \textbf{Natural experiment for Q1.} We applied the same design to Q1's post-order population
+as a check on the observational estimate.
+\end{itemize}
+
+\section{Results}
+
+\subsection{Q1: promotions after an order}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Q1. Effect of a promotion within $L$ days after the first order on shipment within the
+next 60 days. Risk differences in percentage points (pp), 95\% CIs in brackets.}
+\label{tab:q1}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+$L$ & $n$ (treated) & Unadjusted & g-formula & IPW & \textbf{AIPW} & RR / E-value \\
+\midrule
+3 days  & 87,086 (9,174)  & $+3.0$ & $+3.1$ & $+3.5$ & $\mathbf{+3.3}$ [2.1, 4.4] & 1.11 / 1.46 \\
+7 days  & 76,384 (11,708) & $+2.9$ & $+2.9$ & $+3.1$ & $\mathbf{+3.0}$ [2.1, 3.9] & 1.14 / 1.55 \\
+14 days & 69,133 (15,226) & $+2.7$ & $+2.2$ & $+2.3$ & $\mathbf{+2.3}$ [1.6, 3.0] & 1.17 / 1.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/q1_overlap_forest.pdf}
+\caption{(a) Propensity-score distributions at $L=7$. (b) Estimates of the effect on shipment
+within 60 days, for all landmarks and methods, and the $L=7$ sensitivity analyses.}
+\label{fig:q1}
+\end{figure}
+
+At $L=7$, 76,384 customers were still stuck one week after ordering, and 15.3\% of them received a
+promotion that week. The AIPW estimate of the 60-day shipment rate is 24.0\% with a promotion and
+20.9\% without, a difference of $+3.0$\pp{} [2.1, 3.9] (RR 1.14) (Table~\ref{tab:q1}). The four
+estimators agree within 0.5\pp, and the effect is similar for the broader outcome ``down payment
+cleared or shipped'' ($+3.3$\pp{} [2.4, 4.3]). The effect is positive at every landmark. It is
+smaller in absolute terms at $L=14$, where baseline completion is lower, but larger in relative
+terms (RR 1.17).
+
+\paragraph{Balance and overlap.} Before weighting, treated customers were more engaged and much
+less often phone applicants (the largest imbalance: $|\text{SMD}| = 0.34$ for phone application).
+After weighting every covariate has $|\text{SMD}| \le 0.07$. Propensity scores range from 0.011
+to 0.487 and the two groups overlap well (Figure~\ref{fig:q1}a). The largest weight is 64 and the
+Kish effective sample size is 31,333 of 76,384.
+
+\paragraph{Sensitivity.} Trimming at 0.05 ($+2.9$\pp) and dropping the calendar adjustment
+($+2.9$\pp) barely change the estimate. The effect is concentrated in phone orders: $+6.3$\pp{}
+[4.4, 8.1] (RR 1.41), against $+1.4$\pp{} [0.4, 2.5] for web orders (Figure~\ref{fig:q1}b). One
+interpretation is that phone customers are less often paid up at checkout, so a reminder has more
+to act on. To explain away the $L=7$ estimate, an unmeasured confounder would need a risk-ratio
+association of at least 1.55 with both promotion and shipment (1.43 to move the CI to include no
+effect). That is comparable to the strongest measured imbalance (phone application), so only
+moderately strong hidden targeting would overturn the result.
+
+\paragraph{The natural experiment does not help Q1.} On 2022-02-01 only 7\% of the post-order
+population received a promotion (first stage 0.07), and the trend-adjusted placebo failed
+($+4.7$\pp{} on January 25). We therefore do not use the mass send to validate Q1
+(Appendix Table~\ref{tab:blast}).
+
+\subsection{Q2: necessity of the mass-send promotion}
+\label{sec:q2}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/q2_blast_layer3.pdf}
+\caption{(a) Pre-order population on each evaluation day: share promoted that day (bars) and share
+ordering within 7 days (line). (b) PN, PS and PNS for compliers, with 95\% bootstrap CIs; shaded
+bands are the Tian--Pearl bounds without outcome monotonicity.}
+\label{fig:q2}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Q2. Mass send of 2022-02-01 and ordering within 7 days among approved, not-yet-ordered
+customers (161,135 customer-days). 95\% journey-clustered bootstrap CIs.}
+\label{tab:q2}
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Linear trend (preferred)} & No trend: Feb 1 vs.\ Jan 4--25 \\
+\midrule
+First stage $\Delta P(T)$ & 0.839 & 0.841 \\
+ITT on $P(Y)$ & $+0.53$\pp{} [0.34, 0.76] & $+0.83$\pp{} [0.68, 1.00] \\
+LATE (Layer 2) & $+0.63$\pp{} [0.37, 0.89] & $+0.99$\pp{} [0.77, 1.21] \\
+$p_1 = E[Y_1\mid C]$ & 2.06\% & 2.00\% \\
+$p_0 = E[Y_0\mid C]$ & 1.43\% & 1.01\% \\
+\textbf{PN} (monotonicity) & \textbf{30\%} [19, 41] & 50\% [42, 56] \\
+PS (monotonicity) & 0.64\% [0.37, 0.90] & 1.00\% [0.77, 1.23] \\
+PN bounds (no monotonicity) & [30\%, 100\%] & [50\%, 100\%] \\
+PNS bounds (no monotonicity) & [0.63\%, 2.06\%] & [0.99\%, 2.00\%] \\
+Placebo ITT (fake send Jan 25) & $+0.01$\pp{} [$-0.23$, 0.31] & $+0.26$\pp{} [0.07, 0.42] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On each January control day only 0.35--0.39\% of the pre-order population received a promotion; on
+February 1, 84.6\% did (Figure~\ref{fig:q2}a). The instrument is therefore very strong
+(first stage 0.84). The 7-day order rate was 2.25\% after February 1, against 1.05\%, 1.26\%,
+1.55\% and 1.64\% after the January Tuesdays. The rising January rates show why the trend matters:
+the plain contrast fails its placebo ($+0.26$\pp{} on January 25), while the trend-adjusted
+contrast passes it ($+0.01$\pp). We therefore prefer the trend-adjusted specification.
+
+Under that specification (Table~\ref{tab:q2}), compliers would order within 7 days with
+probability 2.06\% if promoted and 1.43\% if not, a LATE of $+0.63$\pp. The Layer-3 answer is
+$\text{PN} = 1 - 1.43/2.06 = 30\%$ [19, 41]: among compliers who received the promotion and ordered,
+about 3 in 10 would not have ordered without it, and about 7 in 10 would have ordered anyway. PS is
+only 0.64\%: for a complier who would not have ordered on their own, the promotion tips them into
+ordering in fewer than 1 in 100 cases. Without monotonicity, PN is only bounded below by 30\%,
+which is still informative: at least three in ten promoted orders depended on the promotion. The
+no-trend specification gives PN = 50\%, which we regard as an upper reference because its placebo
+fails. A secondary outcome, any browsing, cart or checkout activity in 7 days, failed the trend
+placebo, so we do not interpret it.
+
+\section{Conclusions and limitations}
+
+\paragraph{Conclusions.} (1) For customers stuck after placing an order, a promotion in the
+following week raises the 60-day shipment rate by about 3 percentage points (from 21\% to 24\%,
+RR 1.14). The result holds across estimators, landmarks and trimming rules, and is concentrated in
+phone orders. (2) For approved customers who have not yet ordered, the mass send raised the 7-day
+order rate of compliers from 1.4\% to 2.1\%. The counterfactual analysis puts this in perspective:
+roughly 30\% of the orders placed by promoted compliers were caused by the promotion (PN), and the
+rest would have happened anyway. Promotions work, but most of the orders that follow them are
+not attributable to them. That matters when crediting a campaign with all post-promotion orders.
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item \textbf{Unmeasured confounding in Q1.} Fingerhut may target on data outside the event log,
+such as credit scores. The E-value of 1.55 is moderate, so Q1 should be read as conditional on
+this assumption.
+\item \textbf{Selection at the landmark.} Q1 conditions on being unresolved at $t_0+L$, after part
+of the treatment window. The estimand is the effect among customers still stuck, and early effects
+of promotions within the window are not captured.
+\item \textbf{Treatment measurement.} We observe only that a promotion was created, not its value,
+channel or whether the customer saw it. All effects are effects of ``being sent a promotion''.
+\item \textbf{Outcome data quality.} Phone orders rarely log the down-payment event, which is why
+Q1 uses shipment as the main outcome.
+\item \textbf{Scope of Q2.} The natural experiment identifies a 7-day effect for compliers on one
+day (84\% of the population). It relies on exclusion (nothing else on February 1 changed ordering)
+and on a linear calendar trend fitted to four January days. PN and PS also need outcome
+monotonicity; without it only the bounds are identified. Other mass-send days (e.g.\ 2021-04-07,
+89\%) could be used to check that the result replicates.
+\item \textbf{Different populations.} Q1 and Q2 concern different stages of the journey. The
+mass-send day barely reached Q1's population, so Q1 cannot be validated experimentally with these
+data.
+\end{itemize}
+
+\section*{Contribution statement}
+[Member A]: data cleaning (\texttt{01\_cleaning}). [Member B]: outcome labels and exploratory
+analysis (\texttt{02\_eda}). [Member C]: causal analysis (\texttt{03\_causal\_model}).
+All members: research questions, DAGs, interpretation and writing.
+\emph{(To be completed by the team.)} AI assistance (Claude) was used for code and drafting, as
+permitted by the course.
+
+\section*{References}
+\small
+\begin{list}{}{\setlength{\leftmargin}{1em}\setlength{\itemindent}{-1em}\setlength{\itemsep}{1pt}}
+\item Angrist, J.~D., Imbens, G.~W., and Rubin, D.~B. (1996). Identification of causal effects using
+instrumental variables. \emph{JASA}, 91(434), 444--455.
+\item Hern\'an, M.~A., and Robins, J.~M. (2020). \emph{Causal Inference: What If}. Chapman \& Hall/CRC.
+\item Imbens, G.~W., and Angrist, J.~D. (1994). Identification and estimation of local average
+treatment effects. \emph{Econometrica}, 62(2), 467--475.
+\item Pearl, J. (2009). \emph{Causality: Models, Reasoning, and Inference} (2nd ed.). Cambridge
+University Press.
+\item Robins, J.~M., Rotnitzky, A., and Zhao, L.~P. (1994). Estimation of regression coefficients
+when some regressors are not always observed. \emph{JASA}, 89(427), 846--866.
+\item Tian, J., and Pearl, J. (2000). Probabilities of causation: bounds and identification.
+\emph{Annals of Mathematics and Artificial Intelligence}, 28, 287--313.
+\item VanderWeele, T.~J., and Ding, P. (2017). Sensitivity analysis in observational research:
+introducing the E-value. \emph{Annals of Internal Medicine}, 167(4), 268--274.
+\end{list}
+\normalsize
+
+\appendix
+\section{Additional tables}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Covariate balance in the Q1 landmark population ($L=7$): means and standardized mean
+differences before and after inverse-probability weighting.}
+\begin{tabular}{lrrrr}
+\toprule
+Covariate & Mean ($A=1$) & Mean ($A=0$) & SMD before & SMD after \\
+\midrule
+Days from journey start to order & 26.18 & 28.32 & $-0.037$ & $-0.041$ \\
+Events before order & 32.03 & 26.52 & 0.142 & 0.068 \\
+Promotions before order & 2.02 & 1.67 & 0.135 & 0.021 \\
+Browse events before order & 13.40 & 10.40 & 0.130 & 0.064 \\
+Cart events before order & 2.92 & 2.51 & 0.084 & 0.050 \\
+Checkout events before order & 2.18 & 1.87 & 0.096 & 0.053 \\
+Campaign events before order & 1.12 & 0.88 & 0.111 & 0.039 \\
+Catalog events before order & 0.23 & 0.23 & $-0.001$ & 0.021 \\
+Phone order & 0.307 & 0.367 & $-0.128$ & $-0.036$ \\
+Phone application & 0.053 & 0.155 & $-0.338$ & $-0.051$ \\
+Activated before order & 0.332 & 0.362 & $-0.062$ & 0.018 \\
+Down payment at checkout & 0.277 & 0.269 & 0.018 & 0.028 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Mass-send natural experiment, all specifications (primary outcomes). Q2: order within
+7 days; Q1: shipped within 7 days. ITT in pp with 95\% bootstrap CI. LATE is reported only when
+the first stage exceeds 0.1.}
+\label{tab:blast}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrr}
+\toprule
+Population & Specification & First stage & ITT (pp) & LATE (pp) \\
+\midrule
+Q2 pre-order & Feb 1 vs Jan 4--25 & 0.841 & $+0.83$ [0.68, 1.00] & $+0.99$ [0.81, 1.19] \\
+             & Feb 1 vs Jan 11--25 & 0.839 & $+0.78$ [0.64, 0.97] & $+0.93$ [0.76, 1.15] \\
+             & Linear trend & 0.839 & $+0.53$ [0.34, 0.76] & $+0.63$ [0.40, 0.91] \\
+             & Placebo: Jan 25 vs Jan 4--18 & $-0.001$ & $+0.26$ [0.07, 0.42] & -- \\
+             & Placebo with trend & 0.000 & $+0.01$ [$-0.23$, 0.31] & -- \\
+\midrule
+Q1 post-order & Feb 1 vs Jan 4--25 & 0.068 & $+1.35$ [0.03, 2.65] & -- \\
+              & Linear trend & 0.070 & $+5.13$ [3.32, 7.28] & -- \\
+              & Placebo with trend & 0.001 & $+4.74$ [2.79, 6.94] & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

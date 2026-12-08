@@ -23,3 +23,10 @@ desktop.ini
 .vscode/
 .idea/
 .claude/
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.synctex.gz
