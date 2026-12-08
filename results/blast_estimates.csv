@@ -1,0 +1,21 @@
+population,spec,outcome,n_rows,ITT_raw,FS_raw,ITT,ITT_CI_low,ITT_CI_high,FS,SE_FS,LATE,LATE_CI_low,LATE_CI_high
+"Q2 approved, not ordered",main: Feb 1 vs Jan 4-25,Y,161135,0.00895,0.84229,0.00834,0.00682,0.01002,0.84085,0.00208,0.00991,0.00810,0.01194
+"Q2 approved, not ordered",main: Feb 1 vs Jan 4-25,Y2,161135,0.01113,0.84229,0.00275,-0.00103,0.00617,0.84085,0.00202,0.00327,-0.00123,0.00731
+"Q2 approved, not ordered",robust: Feb 1 vs Jan 11-25,Y,123530,0.00769,0.84221,0.00776,0.00636,0.00967,0.83941,0.00205,0.00925,0.00757,0.01152
+"Q2 approved, not ordered",robust: Feb 1 vs Jan 11-25,Y2,123530,0.00131,0.84221,-0.00165,-0.00621,0.00272,0.83941,0.00194,-0.00197,-0.00742,0.00327
+"Q2 approved, not ordered",trend: Feb 1 vs linear trend Jan 4-25,Y,161135,0.00895,0.84229,0.00526,0.00337,0.00764,0.83899,0.00198,0.00627,0.00402,0.00910
+"Q2 approved, not ordered",trend: Feb 1 vs linear trend Jan 4-25,Y2,161135,0.01113,0.84229,-0.01399,-0.01950,-0.00870,0.83899,0.00196,-0.01667,-0.02336,-0.01036
+"Q2 approved, not ordered",placebo: Jan 25 vs Jan 4-18,Y,128609,0.00379,-0.00015,0.00256,0.00071,0.00423,-0.00109,0.00040,,,
+"Q2 approved, not ordered",placebo: Jan 25 vs Jan 4-18,Y2,128609,0.02222,-0.00015,0.00933,0.00495,0.01354,-0.00109,0.00039,,,
+"Q2 approved, not ordered",placebo trend: Jan 25 vs linear trend Jan 4-18,Y,128609,0.00379,-0.00015,0.00012,-0.00231,0.00314,0.00034,0.00068,,,
+"Q2 approved, not ordered",placebo trend: Jan 25 vs linear trend Jan 4-18,Y2,128609,0.02222,-0.00015,-0.00940,-0.01620,-0.00285,0.00034,0.00065,,,
+"Q1 ordered, stuck",main: Feb 1 vs Jan 4-25,Y,11852,0.01808,0.06999,0.01346,0.00030,0.02651,0.06831,0.00517,,,
+"Q1 ordered, stuck",main: Feb 1 vs Jan 4-25,Y2,11852,0.02694,0.06999,0.02201,0.00854,0.03824,0.06831,0.00494,,,
+"Q1 ordered, stuck",robust: Feb 1 vs Jan 11-25,Y,9130,0.03088,0.07027,0.02714,0.01331,0.04195,0.06872,0.00509,,,
+"Q1 ordered, stuck",robust: Feb 1 vs Jan 11-25,Y2,9130,0.03973,0.07027,0.03577,0.02285,0.05122,0.06872,0.00461,,,
+"Q1 ordered, stuck",trend: Feb 1 vs linear trend Jan 4-25,Y,11852,0.01808,0.06999,0.05132,0.03321,0.07278,0.07024,0.00517,,,
+"Q1 ordered, stuck",trend: Feb 1 vs linear trend Jan 4-25,Y2,11852,0.02694,0.06999,0.06157,0.04188,0.07912,0.07024,0.00536,,,
+"Q1 ordered, stuck",placebo: Jan 25 vs Jan 4-18,Y,9453,-0.00841,0.00019,-0.01189,-0.02548,-0.00033,0.00009,0.00151,,,
+"Q1 ordered, stuck",placebo: Jan 25 vs Jan 4-18,Y2,9453,-0.01225,0.00019,-0.01580,-0.03038,-0.00211,0.00009,0.00132,,,
+"Q1 ordered, stuck",placebo trend: Jan 25 vs linear trend Jan 4-18,Y,9453,-0.00841,0.00019,0.04742,0.02786,0.06944,0.00128,0.00201,,,
+"Q1 ordered, stuck",placebo trend: Jan 25 vs linear trend Jan 4-18,Y2,9453,-0.01225,0.00019,0.04111,0.01985,0.06118,0.00128,0.00213,,,

@@ -7,9 +7,11 @@ We study whether `promotion_created` events (the non-randomized treatment) move 
 - **Q1 (observational, main):** among customers who placed an order but are still "stuck" L days later
   (no down payment cleared, not shipped), does a promotion in those L days raise the chance of shipment
   in the next 60 days? Landmark design; adjustment for pre-order history and calendar time; g-formula, IPW and AIPW.
-- **Q2 (natural experiment):** on the mass-send day 2022-02-01, 85% of approved-but-not-yet-ordered customers
-  received a promotion, versus <0.5% on January Tuesdays. Using the date as an instrument, does a promotion
-  make them place an order within 7 days?
+- **Q2 (natural experiment, Layer 3 / counterfactual):** on the mass-send day 2022-02-01, 85% of
+  approved-but-not-yet-ordered customers received a promotion, versus <0.5% on January Tuesdays. Using the date
+  as an instrument, we ask: *among customers who received the promotion and then ordered within 7 days, what
+  share would not have ordered without it?* (probability of necessity PN, plus PS and PNS, for compliers;
+  point-identified under outcome monotonicity, Tian–Pearl bounds without it).
 
 ## Repository layout
 
@@ -85,14 +87,27 @@ All numbers are in `results/`. Risk differences are in percentage points (pp).
 - On the mass-send day only 7% of these post-order customers got a promotion, so the natural experiment is a weak
   instrument for Q1 and is reported only as a check (`results/blast_estimates.csv`).
 
-**Q2: mass-send day 2022-02-01 → placed an order within 7 days** (approved, not yet ordered; `results/blast_*.csv`)
+**Q2: mass-send day 2022-02-01 → placed an order within 7 days** (approved, not yet ordered; `results/blast_*.csv`,
+Layer-3 quantities in `results/q2_counterfactual.csv`)
 
-- First stage: the share receiving a promotion that day rises by 84 pp (0.4% → 85%).
-- 7-day order rate on January Tuesdays: 1.05%, 1.26%, 1.55%, 1.64%; on Feb 1: 2.25%.
-- ITT (covariate-adjusted) +0.83 pp [0.68, 1.00]; Wald/LATE +0.99 pp [0.81, 1.19].
-- The January placebo (Jan 25 vs Jan 4–18) is also positive (+0.26 pp) because order rates trend upward through
-  January, so `03_causal_model` also reports a specification with a linear calendar trend (see `results/blast_estimates.csv`).
-- No effect on 7-day shopping activity (browse / cart / checkout).
+Layer 3 query: among compliers who received the promotion and then ordered within 7 days, what share would
+**not** have ordered without it (probability of necessity, PN)?
+
+| Specification | First stage | E[Y₁\|C] | E[Y₀\|C] | LATE (Layer 2) | **PN** | PS | Placebo ITT (Jan 25) |
+|---|---|---|---|---|---|---|---|
+| Linear calendar trend (preferred) | 0.84 | 2.06% | 1.43% | +0.63 pp [0.37, 0.89] | **30% [19, 41]** | 0.6% | +0.01 pp [−0.23, 0.31] |
+| Feb 1 vs Jan 4–25 (no trend) | 0.84 | 2.00% | 1.01% | +0.99 pp [0.77, 1.21] | 50% [42, 56] | 1.0% | +0.26 pp [0.07, 0.42] |
+
+- Order rates rise through January (1.05% → 1.64%), so the no-trend comparison fails its placebo test; the
+  trend-adjusted specification passes it and is our preferred estimate.
+- Interpretation: roughly **3 in 10** promotion-induced orders would not have happened without the promotion;
+  the other 7 would have happened anyway. PS is small (0.6%): for a complier who would not order on their own,
+  the promotion rarely tips them over.
+- PN and PS are point-identified under outcome monotonicity (a promotion never stops someone from ordering).
+  Without that assumption, Tian–Pearl bounds give PN ∈ [30%, 100%] and PNS ∈ [0.6%, 2.1%].
+- The secondary outcome (7-day browse/cart/checkout) fails the trend placebo, so we do not interpret it.
+- For Q1's population (stuck after ordering) only 7% received the mass-send promotion and the placebo tests fail,
+  so the natural experiment is not informative for Q1.
 
 ## Limitations
 
@@ -100,8 +115,14 @@ All numbers are in `results/`. Risk differences are in percentage points (pp).
   data we do not see (credit scores). E-values quantify how strong such confounding would need to be.
 - Promotions are recorded only as "created": we do not know whether the customer saw it, nor its content or value.
 - Phone orders rarely log the down-payment event, which is why Q1 uses shipment as the main outcome.
-- Q2 identifies a short-run (7-day) effect for one mass-send day; it assumes the date affects ordering only through the
-  promotion and that February 1 is comparable to January Tuesdays apart from the mass send.
+- Q2 identifies a short-run (7-day) effect for one mass-send day and for compliers only; it assumes the date affects
+  ordering only through the promotion (exclusion) and that, after a linear calendar trend, February 1 is comparable to
+  January Tuesdays. PN additionally needs outcome monotonicity; without it only the bounds above are identified.
+
+## Figures
+
+`04_figures` writes these to `out/figures/` on Drive: `promotions_over_time.png`, `dag.png` (Q1),
+`ps_overlap_L7.png`, `forest_q1.png`, `blast_by_date.png`, `dag_q2.png`, `q2_counterfactual.png`.
 
 ## Team
 

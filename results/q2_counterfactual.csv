@@ -1,0 +1,23 @@
+spec,quantity,estimate,CI_low,CI_high
+Feb 1 vs Jan 4-25,FS,0.84085,0.83691,0.84462
+Feb 1 vs Jan 4-25,E[Y1|C],0.01998,0.01798,0.02170
+Feb 1 vs Jan 4-25,E[Y0|C],0.01007,0.00892,0.01107
+Feb 1 vs Jan 4-25,LATE,0.00991,0.00766,0.01214
+Feb 1 vs Jan 4-25,PN,0.49621,0.42262,0.56134
+Feb 1 vs Jan 4-25,PS,0.01001,0.00774,0.01226
+Feb 1 vs Jan 4-25,PNS,0.00991,0.00766,0.01214
+Feb 1 vs Jan 4-25,PN_lower,0.49621,0.42262,0.56134
+Feb 1 vs Jan 4-25,PN_upper,1.00000,1.00000,1.00000
+Feb 1 vs Jan 4-25,PNS_lower,0.00991,0.00766,0.01214
+Feb 1 vs Jan 4-25,PNS_upper,0.01998,0.01798,0.02170
+linear calendar trend,FS,0.83899,0.83452,0.84301
+linear calendar trend,E[Y1|C],0.02057,0.01887,0.02246
+linear calendar trend,E[Y0|C],0.01431,0.01230,0.01636
+linear calendar trend,LATE,0.00627,0.00365,0.00885
+linear calendar trend,PN,0.30457,0.18894,0.41231
+linear calendar trend,PS,0.00636,0.00371,0.00897
+linear calendar trend,PNS,0.00627,0.00365,0.00885
+linear calendar trend,PN_lower,0.30457,0.18894,0.41231
+linear calendar trend,PN_upper,1.00000,1.00000,1.00000
+linear calendar trend,PNS_lower,0.00627,0.00365,0.00885
+linear calendar trend,PNS_upper,0.02057,0.01887,0.02246
